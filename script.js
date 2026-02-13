@@ -1,1193 +1,369 @@
-// Game state management
-let currentScreen = 'loading';
-let tetrisGame = null;
-let gameScore = 0;
-let gameLevel = 1;
-let gameLines = 0;
-let typewriterInterval = null;
-let isTyping = false;
-let currentPhotoIndex = 0;
-let currentMusicIndex = 0;
-let isPlaying = false;
-let playbackInterval = null;
+const CONFIG = {
+    mainQuestion: "Will you be my Valentine?",
+    subQuestion: "Please say yes ",
+    yesButton: "YES",
+    noButton: "NO",
+    noEscapeTexts: ["Eits, ga bisa😝", "Hehe, coba lagi 😜", "Yaudah deh, aku anggap YES ya! 💕"],
+    confirmTitle: "YEAAAY! Kamu Beneran Mau 💗",
+    confirmText: "Mulai dari sekarang kamu resmi jadi…",
+    badgeText: "My Valentine",
+    nextButton: "Lanjut ",
+    repeatButton: "Ulangi pertanyaan",
+    flowerTitle: "Ini kado spesial buat kamu ",
+    takeBouquetButton: "Terima hadiahnya ",
+    bouquetMessage: "Yeay! Udah jadi milik kamu 💕",
+    nextFlowerButton: "Next ",
+    collageTitle: "My Beautiful You",
+    collageSubtitle: "Sejak kamu hadir, hal sederhana pun terasa istimewa. Happy Valentine, my favorite person. 💕",
+    nextCollageButton: "Satu halaman lagi… ",
+    finalTitle: "Happy Valentine, My Love 💞",
+    finalMessage: `Makasih ya sudah hadir dan bikin hariku selalu terasa cukup. Kamu adalah alasan kenapa senyum itu mudah muncul. Semoga hari harimu selalu penuh kehangatan dan kebahagiaan. Aku selalu ada untukmu. Happy Valentine 💕`,
+    restartButton: "Restart ",
+    copyButton: "Copy Message ",
+    copySuccess: "Pesan berhasil dicopy! "
+};
 
-// Initialize the application
-document.addEventListener('DOMContentLoaded', function() {
-    initializeApp();
-});
+const state = { currentPage: 1, hasClickedYes: false, noClickCount: 0, bouquetTaken: false, musicPlaying: false, photos: [null, null, null, null] };
 
-function initializeApp() {
-    showScreen('loading');
-    simulateLoading();
-    addEventListeners();
-    initializeTetris();
+const elements = {
+    pages: document.querySelectorAll('.page'),
+    yesBtn: document.getElementById('yesBtn'),
+    noBtn: document.getElementById('noBtn'),
+    noEscapeText: document.getElementById('noEscapeText'),
+    nextToPage3: document.getElementById('nextToPage3'),
+    backToPage1: document.getElementById('backToPage1'),
+    bouquet: document.getElementById('bouquet'),
+    takeBouquet: document.getElementById('takeBouquet'),
+    nextToPage4: document.getElementById('nextToPage4'),
+    bouquetMessage: document.getElementById('bouquetMessage'),
+    petalsContainer: document.getElementById('petalsContainer'),
+
+    nextToPage5: document.getElementById('nextToPage5'),
+    restartBtn: document.getElementById('restartBtn'),
+    copyBtn: document.getElementById('copyBtn'),
+    copyNotif: document.getElementById('copyNotif'),
+    confettiContainer: document.getElementById('confettiContainer'),
+    musicBtn: document.getElementById('musicBtn'),
+    bgMusic: document.getElementById('bgMusic'),
+    heartCanvas: document.getElementById('heartCanvas'),
+    sparkleContainer: document.getElementById('sparkleContainer'),
+    envelopeWrapper: document.getElementById('envelopeWrapper'),
+    envelope: document.getElementById('envelope'),
+    finalContent: document.getElementById('finalContent')
+};
+
+function createSparkles() {
+    for (let i = 0; i < 20; i++) {
+        const sparkle = document.createElement('div');
+        sparkle.className = 'sparkle';
+        sparkle.style.left = Math.random() * 100 + '%';
+        sparkle.style.top = Math.random() * 100 + '%';
+        sparkle.style.animationDelay = Math.random() * 2 + 's';
+        sparkle.style.animationDuration = (Math.random() * 2 + 1.5) + 's';
+        elements.sparkleContainer.appendChild(sparkle);
+    }
 }
 
-function simulateLoading() {
-    const progressFill = document.getElementById('progress-fill');
-    const progressText = document.querySelector('.progress-text');
-    const loadingText = document.querySelector('.loading-text');
-    const loadingScreen = document.getElementById('loading-screen');
-    
-    let progress = 0;
-    const loadingMessages = [
-        '&gt; INITIALIZING..._',
-        '&gt; LOADING MEMORIES..._',
-        '&gt; PREPARING SURPRISE..._',
-        '&gt; ALMOST READY..._',
-        '&gt; LOADING COMPLETE!_'
-    ];
-    
-    let messageIndex = 0;
-    
-    const interval = setInterval(() => {
-        progress += Math.random() * 15 + 5; // Random increment between 5-20
-        
-        if (progress > 100) progress = 100;
-        
-        // Update progress bar with smooth animation
-        progressFill.style.width = progress + '%';
-        progressText.textContent = Math.floor(progress) + '%';
-        
-        // Update loading message based on progress
-        const newMessageIndex = Math.floor((progress / 100) * (loadingMessages.length - 1));
-        if (newMessageIndex !== messageIndex && newMessageIndex < loadingMessages.length) {
-            messageIndex = newMessageIndex;
-            
-            // Fade out current message
-            loadingText.style.opacity = '0';
-            
-            setTimeout(() => {
-                loadingText.innerHTML = loadingMessages[messageIndex];
-                loadingText.style.opacity = '1';
-            }, 200);
-        }
-        
-        if (progress >= 100) {
-            clearInterval(interval);
-            
-            // Add completion animation
-            loadingScreen.classList.add('loading-complete');
-            
-            // Wait for completion animation, then transition
-            setTimeout(() => {
-                transitionToMainScreen();
-            }, 1000);
-        }
-    }, 200);
-}
+function navigateTo(pageNumber) {
+    const currentPageEl = document.getElementById(`page${state.currentPage}`);
+    const nextPageEl = document.getElementById(`page${pageNumber}`);
+    if (!currentPageEl || !nextPageEl) return;
 
-function transitionToMainScreen() {
-    const loadingScreen = document.getElementById('loading-screen');
-    const mainScreen = document.getElementById('main-screen');
-    
-    // Start fade out animation for loading screen
-    loadingScreen.classList.add('fade-out');
-    
-    // After fade out completes, show main screen
+    currentPageEl.classList.add('fade-out');
+    currentPageEl.classList.remove('active');
+
     setTimeout(() => {
-        loadingScreen.classList.remove('active', 'fade-out', 'loading-complete');
-        
-        // Show main screen with entrance animation
-        mainScreen.classList.add('active', 'screen-entering');
-        currentScreen = 'main';
-        
-        // Add staggered animations for elements
-        setTimeout(() => {
-            initializeMainScreen();
-        }, 100);
-        
-        // Remove entrance class after animation
-        setTimeout(() => {
-            mainScreen.classList.remove('screen-entering');
-        }, 1200);
-        
-    }, 600);
+        currentPageEl.classList.remove('fade-out');
+        nextPageEl.classList.add('active');
+        state.currentPage = pageNumber;
+        if (pageNumber === 5) resetEnvelope();
+        if (pageNumber === 3) startFallingPetals();
+    }, 400);
 }
 
-function initializeMainScreen() {
-    // Add interactive elements and event listeners
-    const menuButtons = document.querySelectorAll('.menu-btn');
-    const startBtn = document.querySelector('.start-btn');
-    
-    // Add button click animations
-    menuButtons.forEach(btn => {
-        btn.addEventListener('click', function() {
-            this.style.transform = 'scale(0.95)';
-            setTimeout(() => {
-                this.style.transform = '';
-            }, 150);
-        });
-    });
-    
-    // Start button functionality
-    if (startBtn) {
-        startBtn.addEventListener('click', function() {
-            this.style.transform = 'scale(0.95)';
-            setTimeout(() => {
-                this.style.transform = '';
-                // Could trigger some action here
-            }, 150);
-        });
-    }
-    
-    // Add hover effects for menu buttons
-    menuButtons.forEach(btn => {
-        btn.addEventListener('mouseenter', function() {
-            this.style.transform = 'translateY(-2px)';
-        });
-        
-        btn.addEventListener('mouseleave', function() {
-            this.style.transform = '';
-        });
-    });
+function handleYesClick() {
+    state.hasClickedYes = true;
+    navigateTo(2);
 }
 
-function showScreen(screenName) {
-    // Hide all screens
-    const screens = document.querySelectorAll('.screen');
-    screens.forEach(screen => {
-        screen.classList.remove('active');
-    });
-    
-    // Show target screen
-    const targetScreen = document.getElementById(screenName + '-screen');
-    if (targetScreen) {
-        targetScreen.classList.add('active');
-        currentScreen = screenName;
-        
-        // Initialize screen-specific content
-        switch(screenName) {
-            case 'message':
-                setTimeout(() => {
-                    initializeMessage();
-                }, 100);
-                break;
-            case 'gallery':
-                setTimeout(() => {
-                    initializeGallery();
-                }, 100);
-                break;
-            case 'music':
-                setTimeout(() => {
-                    initializeMusicPlayer();
-                }, 100);
-                break;
-            case 'tetris':
-                setTimeout(() => {
-                    if (tetrisGame && !tetrisGame.gameRunning) {
-                        startTetrisGame();
-                    }
-                }, 100);
-                break;
-        }
-    }
-}
+function handleNoClick() {
+    state.noClickCount++;
+    const noBtn = elements.noBtn;
 
-// Message Page Functions
-function initializeMessage() {
-    // Clear any existing typewriter interval
-    if (typewriterInterval) {
-        clearInterval(typewriterInterval);
-        typewriterInterval = null;
-    }
-    
-    const messageScreen = document.getElementById('message-screen');
-    if (!messageScreen) return;
-    
-    // Create or update the message screen content
-    const pageScreen = messageScreen.querySelector('.page-screen');
-    if (pageScreen) {
-        pageScreen.innerHTML = `
-            <div class="page-header">Message</div>
-            <div class="message-content">
-                <!-- Content will be populated by typewriter -->
-            </div>
-            <button class="skip-btn">SKIP</button>
-        `;
-        
-        // Add skip button event listener
-        const skipBtn = pageScreen.querySelector('.skip-btn');
-        if (skipBtn) {
-            skipBtn.addEventListener('click', skipTypewriter);
-        }
-    }
-    
-    // Start typewriter effect
-    setTimeout(() => {
-        startTypewriter();
-    }, 300);
-}
+    noBtn.classList.add('shake');
+    setTimeout(() => noBtn.classList.remove('shake'), 500);
 
-function startTypewriter() {
-    const messageContent = document.querySelector('.message-content');
-    if (!messageContent) return;
-    
-    const fullMessage = `Hi, Hannah
-
-Happy Birthday!
-
-Hari ini aku pengen kamu ngerasain semua hal positif dan keajaiban yang cuma bisa didapetin kalo kamu ada di dunia ini. Semoga segala keinginanmu tercapai, apalagi yang kocak-kocak dan gak biasa, karena kamu tuh unik banget! Aku selalu percaya kalau kamu bisa melewati semua tantangan dengan kekuatan dan semangat yang luar biasa.
-
-Terima kasih udah jadi bagian hidup aku yang paling berharga. Kamu bener-bener bikin hari-hari aku jadi lebih berarti dan penuh warna. Semoga di tahun yang baru ini, kamu makin bahagia, makin sukses, dan tentunya makin cantik (walaupun udah cantik banget sih!).
-
-I love you so much BABYYYYY!💕`;
-    
-    // Clear content and start fresh
-    messageContent.innerHTML = '';
-    let charIndex = 0;
-    isTyping = true;
-    
-    // Clear any existing interval
-    if (typewriterInterval) {
-        clearInterval(typewriterInterval);
-    }
-    
-    typewriterInterval = setInterval(() => {
-        if (charIndex < fullMessage.length) {
-            const char = fullMessage[charIndex];
-            if (char === '\n') {
-                messageContent.innerHTML += '<br>';
-            } else {
-                messageContent.innerHTML += char;
-            }
-            charIndex++;
-            // Auto scroll to bottom
-            messageContent.scrollTop = messageContent.scrollHeight;
-        } else {
-            clearInterval(typewriterInterval);
-            isTyping = false;
-        }
-    }, 50);
-}
-
-function skipTypewriter() {
-    if (isTyping && typewriterInterval) {
-        clearInterval(typewriterInterval);
-        const messageContent = document.querySelector('.message-content');
-        if (messageContent) {
-            const fullMessage = `Hi Hannah,<br><br>Happy Birthday!<br><br>Hari ini aku pengen kamu ngerasain semua hal positif dan keajaiban yang cuma bisa didapetin kalo kamu ada di dunia ini. Semoga segala keinginanmu tercapai, apalagi yang kocak-kocak dan gak biasa, karena kamu tuh unik banget! Aku selalu percaya kalau kamu bisa melewati semua tantangan dengan kekuatan dan semangat yang luar biasa.<br><br>Terima kasih udah jadi bagian hidup aku yang paling berharga. Kamu bener-bener bikin hari-hari aku jadi lebih berarti dan penuh warna. Semoga di tahun yang baru ini, kamu makin bahagia, makin sukses, dan tentunya makin cantik (walaupun udah cantik banget sih!).<br><br>I love you so much BABYYY! 💕`;
-            messageContent.innerHTML = fullMessage;
-            isTyping = false;
-            messageContent.scrollTop = messageContent.scrollHeight;
-        }
-    }
-}
-
-// Gallery Functions
-function initializeGallery() {
-    const galleryContent = document.querySelector('.gallery-content');
-    if (!galleryContent) return;
-    
-    // Clear existing content
-    galleryContent.innerHTML = '';
-    
-    // Create gallery structure
-    const galleryHTML = `
-        <div class="photobox-header">
-            <div class="photobox-dot red"></div>
-            <span class="photobox-title">PHOTOBOX</span>
-            <div class="photobox-dot green"></div>
-        </div>
-        <div class="photobox-progress">READY TO PRINT</div>
-        <div class="photo-display">
-            <div class="photo-placeholder">Press MULAI CETAK to start photo session</div>
-        </div>
-        <div class="photobox-controls">
-            <button class="photo-btn">MULAI CETAK</button>
-        </div>
-    `;
-    
-    galleryContent.innerHTML = galleryHTML;
-    
-    // Add event listener for photo button after DOM is updated
-    setTimeout(() => {
-        const photoBtn = document.querySelector('.photo-btn');
-        if (photoBtn) {
-            photoBtn.addEventListener('click', startPhotoShow);
-            console.log('Photo button found and listener added'); // Debug log
-        } else {
-            console.log('Photo button not found'); // Debug log
-        }
-    }, 100);
-}
-
-function startPhotoShow() {
-    const photoBtn = document.querySelector('.photo-btn');
-    const photoDisplay = document.querySelector('.photo-display'); 
-    const progressDiv = document.querySelector('.photobox-progress');
-    
-    if (!photoBtn || !photoDisplay || !progressDiv) return;
-    
-    // Foto lokal dari folder images
-    const photos = [
-        {
-            text: 'Our First Couple AVA 💕',
-            image: './images/photo1.png'
-        },
-        {
-            text: 'My Fav Picture Of You 💕',
-            image: './images/photo2.png'
-        },
-        {
-            text: 'Adventure Time 🌟',
-            image: './images/photo3.png'
-        },
-        {
-            text: 'Mancing Together ❤️',
-            image: './images/photo4.png'
-        }
-        // {
-        //     text: 'Sweet Memories 🥰',
-        //     image: './images/photo5.png'
-        // }
-        // {
-        //     text: 'Laugh Together 😂',
-        //     image: './images/photo6.jpg'
-        // },
-        // {
-        //     text: 'Perfect Day ☀️',
-        //     image: './images/photo7.jpg'
-        // },
-        // {
-        //     text: 'Love Forever 💖',
-        //     image: './images/photo8.jpg'
-        // }
-    ];
-    
-    console.log('Total photos:', photos.length);
-    
-    photoBtn.textContent = 'MENCETAK...';
-    photoBtn.disabled = true;
-    progressDiv.textContent = 'INITIALIZING CAMERA...';
-    
-    // Create photo frames HTML
-    let framesHTML = '';
-    for (let i = 0; i < photos.length; i++) {
-        framesHTML += `
-            <div class="photo-frame" id="frame-${i + 1}">
-                <div class="photo-content">READY</div>
-            </div>
-        `;
-    }
-    
-    // Create vertical photo strip container
-    const photoStripHTML = `
-        <div class="photo-strip">
-            <div class="photo-strip-header">PHOTOSTRIP SESSION</div>
-            <div class="photo-frames-container">
-                ${framesHTML}
-            </div>
-            <div class="photo-strip-footer">💕 OUR MEMORIES 💕</div>
-        </div>
-        <div class="scroll-indicator">⬇ Scroll Down ⬇</div>
-    `;
-    
-    photoDisplay.innerHTML = photoStripHTML;
-    currentPhotoIndex = 0;
-    
-    // Countdown before starting
-    let countdown = 3;
-    progressDiv.textContent = `GET READY... ${countdown}`;
-    
-    const countdownInterval = setInterval(() => {
-        countdown--;
-        if (countdown > 0) {
-            progressDiv.textContent = `GET READY... ${countdown}`;
-        } else {
-            clearInterval(countdownInterval);
-            progressDiv.textContent = 'SMILE! 📸';
-            startPhotoCapture(photos);
-        }
-    }, 1000);
-}
-
-function startPhotoCapture(photos) {
-    const progressDiv = document.querySelector('.photobox-progress');
-    const photoBtn = document.querySelector('.photo-btn');
-    const photoDisplay = document.querySelector('.photo-display');
-    const framesContainer = document.querySelector('.photo-frames-container');
-    const scrollIndicator = document.querySelector('.scroll-indicator');
-    
-    console.log('Starting photo capture. Initial currentPhotoIndex:', currentPhotoIndex);
-    console.log('Total photos to capture:', photos.length);
-    
-    const captureInterval = setInterval(() => {
-        console.log('=== CAPTURE LOOP ===');
-        console.log('Current photo index:', currentPhotoIndex);
-        console.log('Photos remaining:', photos.length - currentPhotoIndex);
-        
-        if (currentPhotoIndex < photos.length) {
-            const frameId = `frame-${currentPhotoIndex + 1}`;
-            const frame = document.getElementById(frameId);
-            
-            console.log('Processing frame:', frameId);
-            console.log('Photo content:', photos[currentPhotoIndex]);
-            
-            if (frame) {
-                // Flash effect
-                progressDiv.textContent = '✨ FLASH! ✨';
-                
-                // Auto scroll to current photo
-                setTimeout(() => {
-                    if (framesContainer) {
-                        try {
-                            const frameTop = frame.offsetTop - framesContainer.offsetTop;
-                            const containerHeight = framesContainer.clientHeight;
-                            const frameHeight = frame.clientHeight;
-                            
-                            const scrollPosition = frameTop - (containerHeight / 2) + (frameHeight / 2);
-                            
-                            framesContainer.scrollTo({
-                                top: scrollPosition,
-                                behavior: 'smooth'
-                            });
-                        } catch (error) {
-                            console.log('Scroll error:', error);
-                            const frameTop = frame.offsetTop - framesContainer.offsetTop;
-                            framesContainer.scrollTop = frameTop - (framesContainer.clientHeight / 2);
-                        }
-                    }
-                }, 200);
-                
-                // Update frame content with image
-                setTimeout(() => {
-                    frame.classList.add('filled');
-                    
-                    const photo = photos[currentPhotoIndex];
-                    frame.innerHTML = `
-                        <img src="${photo.image}" alt="${photo.text}" class="photo-image" 
-                             onerror="this.style.display='none'; this.nextElementSibling.style.background='linear-gradient(45deg, #ff6b9d, #c44569)';" />
-                        <div class="photo-overlay">
-                            <div class="photo-content">${photo.text}</div>
-                        </div>
-                    `;
-                    
-                    const displayCount = currentPhotoIndex + 1;
-                    progressDiv.textContent = `CAPTURED ${displayCount}/${photos.length}`;
-                    
-                    console.log('Photo captured. Showing:', displayCount, 'of', photos.length);
-                    
-                    if (currentPhotoIndex < photos.length - 1 && scrollIndicator) {
-                        scrollIndicator.style.display = 'block';
-                    }
-                    
-                    currentPhotoIndex++;
-                    console.log('Index incremented to:', currentPhotoIndex);
-                    
-                }, 500);
-            } else {
-                console.error(`Frame with ID ${frameId} not found`);
-                currentPhotoIndex++;
-            }
-            
-        } else {
-            console.log('=== ALL PHOTOS COMPLETED ===');
-            clearInterval(captureInterval);
-            
-            if (scrollIndicator) {
-                scrollIndicator.style.display = 'none';
-            }
-            
-            setTimeout(() => {
-                if (framesContainer) {
-                    try {
-                        framesContainer.scrollTo({ top: 0, behavior: 'smooth' });
-                    } catch (error) {
-                        framesContainer.scrollTop = 0;
-                    }
-                }
-            }, 1000);
-            
-            setTimeout(() => {
-                progressDiv.textContent = '🎉 PHOTO STRIP COMPLETE! 🎉';
-                photoBtn.textContent = 'CETAK LAGI';
-                photoBtn.disabled = false;
-                
-                photoBtn.removeEventListener('click', startPhotoShow);
-                photoBtn.addEventListener('click', startNewSession);
-            }, 2000);
-        }
-    }, 2500);
-}
-
-function startNewSession() {
-    const photoBtn = document.querySelector('.photo-btn');
-    const progressDiv = document.querySelector('.photobox-progress');
-    
-    console.log('=== STARTING NEW SESSION ===');
-    
-    // Reset for new session
-    progressDiv.textContent = 'READY TO PRINT';
-    photoBtn.textContent = 'MULAI CETAK';
-    
-    // Remove old listener and add original
-    photoBtn.removeEventListener('click', startNewSession);
-    photoBtn.addEventListener('click', startPhotoShow);
-    
-    // Clear display
-    const photoDisplay = document.querySelector('.photo-display');
-    if (photoDisplay) {
-        photoDisplay.innerHTML = '<div class="photo-placeholder">Press MULAI CETAK to start photo session</div>';
-    }
-    
-    // CRITICAL: Reset photo index to exactly 0
-    currentPhotoIndex = 0;
-    
-    console.log('Session reset. Photo index:', currentPhotoIndex);
-}
-
-
-// Music Player Functions
-function initializeMusicPlayer() {
-    const musicContent = document.querySelector('.music-content');
-    if (!musicContent) return;
-    
-    musicContent.innerHTML = `
-        <div class="spotify-container">
-            <div class="spotify-header">
-                <div class="spotify-logo">♪ Spotify Playlists</div>
-            </div>
-            <div class="spotify-embed-container">
-                <iframe id="spotify-iframe" 
-                        style="border-radius:12px" 
-                        src="" 
-                        width="100%" 
-                        height="200" 
-                        frameBorder="0" 
-                        allowfullscreen="" 
-                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" 
-                        loading="lazy">
-                </iframe>
-            </div>
-            <div class="playlist-controls">
-                <button class="playlist-btn active" data-playlist="1">Playlist 1</button>
-                <button class="playlist-btn" data-playlist="2">Playlist 2</button>
-                <button class="playlist-btn" data-playlist="3">Playlist 3</button>
-            </div>
-            <div class="music-info">
-                <div class="current-playlist">Now Playing: Birthday Special Mix</div>
-                <div class="playlist-description">Lagu-lagu spesial untuk hari istimewa kamu ✨</div>
-            </div>
-        </div>
-    `;
-    
-    // Add music player event listeners
-    addSpotifyPlayerListeners();
-    
-    // Load default playlist
-    loadSpotifyPlaylist(1);
-}
-
-function addSpotifyPlayerListeners() {
-    const playlistBtns = document.querySelectorAll('.playlist-btn');
-    
-    playlistBtns.forEach(btn => {
-        btn.addEventListener('click', function() {
-            // Remove active class from all buttons
-            playlistBtns.forEach(b => b.classList.remove('active'));
-            
-            // Add active class to clicked button
-            this.classList.add('active');
-            
-            // Get playlist number
-            const playlistNum = parseInt(this.getAttribute('data-playlist'));
-            
-            // Load corresponding playlist
-            loadSpotifyPlaylist(playlistNum);
-        });
-    });
-}
-
-function loadSpotifyPlaylist(playlistNumber) {
-    const iframe = document.getElementById('spotify-iframe');
-    const currentPlaylist = document.querySelector('.current-playlist');
-    const playlistDescription = document.querySelector('.playlist-description');
-    
-    if (!iframe) return;
-    
-    // Playlist data - Ganti dengan link playlist Spotify kamu
-    const playlists = {
-        1: {
-            // Ganti dengan playlist pertama kamu
-            embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DWYtQSOiZF6hj?si=0b945793c2934ba1',
-            name: 'Birthday Special Mix',
-            description: 'Lagu-lagu spesial untuk hari istimewa kamu ✨'
-        },
-        2: {
-            // Ganti dengan playlist kedua kamu
-            embedUrl: 'https://open.spotify.com/embed/playlist/2bKZxT10vp2V5yiTDcIPZG',
-            name: 'Love Songs Collection',
-            description: 'Koleksi lagu cinta terbaik untuk kita ❤️'
-        },
-        3: {
-            // Ganti dengan playlist ketiga kamu
-            embedUrl: 'https://open.spotify.com/embed/playlist/4dlQ4JHE6abxv38aae2HL1?si=95730613199e4dad',
-            name: 'Happy Memories',
-            description: 'Lagu-lagu yang mengingatkan kenangan indah 🌟'
-        }
-    };
-    
-    const selectedPlaylist = playlists[playlistNumber];
-    
-    if (selectedPlaylist) {
-        // Update iframe source
-        iframe.src = selectedPlaylist.embedUrl;
-        
-        // Update info
-        if (currentPlaylist) {
-            currentPlaylist.textContent = `Now Playing: ${selectedPlaylist.name}`;
-        }
-        
-        if (playlistDescription) {
-            playlistDescription.textContent = selectedPlaylist.description;
-        }
-        
-        // Add loading effect
-        iframe.style.opacity = '0.5';
-        
-        iframe.onload = function() {
-            this.style.opacity = '1';
-        };
-    }
-}
-
-// Tetris Game Functions
-function initializeTetris() {
-    const canvas = document.getElementById('tetris-canvas');
-    if (!canvas) return;
-    
-    const ctx = canvas.getContext('2d');
-    
-    // Calculate much larger canvas size
-    const gameContainer = document.querySelector('.tetris-game');
-    if (gameContainer) {
-        const containerRect = gameContainer.getBoundingClientRect();
-        
-        // Much larger maximum dimensions - use almost all available space
-        const maxWidth = containerRect.width - 15; // Only 15px margin
-        const maxHeight = containerRect.height - 15; // Only 15px margin
-        
-        // Maintain aspect ratio (approximately 1:2 for Tetris)
-        const aspectRatio = 1 / 2;
-        let canvasWidth = Math.min(maxWidth, maxHeight * aspectRatio);
-        let canvasHeight = canvasWidth / aspectRatio;
-        
-        // If height is too tall, adjust based on height
-        if (canvasHeight > maxHeight) {
-            canvasHeight = maxHeight;
-            canvasWidth = canvasHeight * aspectRatio;
-        }
-        
-        // Ensure minimum reasonable size
-        canvasWidth = Math.max(canvasWidth, 500);
-        canvasHeight = Math.max(canvasHeight, 600);
-        
-        canvas.width = Math.floor(canvasWidth);
-        canvas.height = Math.floor(canvasHeight);
-        
-        console.log('Container size:', containerRect.width, 'x', containerRect.height);
-        console.log('Canvas size:', canvas.width, 'x', canvas.height);
+    if (state.noClickCount <= 2) {
+        elements.noEscapeText.textContent = CONFIG.noEscapeTexts[state.noClickCount - 1];
+        elements.noEscapeText.classList.remove('hidden');
     } else {
-        // Much larger fallback dimensions
-        canvas.width = 500; // Increased significantly
-        canvas.height = 600; // Increased significantly
+        elements.noEscapeText.textContent = CONFIG.noEscapeTexts[2];
+        elements.noEscapeText.classList.remove('hidden');
+        setTimeout(() => { state.hasClickedYes = true; navigateTo(2); }, 1500);
     }
-    
-    // Calculate block size - ensure it's large enough to see clearly
-    const blockSize = Math.max(Math.floor(canvas.width / 10), 25); // Minimum 25px blocks
-    const boardHeight = Math.floor(canvas.height / blockSize);
-    
-    tetrisGame = {
-        canvas: canvas,
-        ctx: ctx,
-        board: createEmptyBoard(10, boardHeight),
-        currentPiece: null,
-        gameRunning: false,
-        dropTime: 0,
-        lastTime: 0,
-        dropInterval: 1000,
-        blockSize: blockSize,
-        boardWidth: 10,
-        boardHeight: boardHeight
+}
+
+function handleTakeBouquet() {
+    if (state.bouquetTaken) return;
+    state.bouquetTaken = true;
+    elements.bouquet.classList.add('bounce');
+    setTimeout(() => {
+        elements.bouquet.classList.remove('bounce');
+        elements.bouquetMessage.classList.remove('hidden');
+        elements.takeBouquet.classList.add('hidden');
+        elements.nextToPage4.classList.remove('hidden');
+    }, 800);
+}
+
+let petalInterval;
+function startFallingPetals() {
+    elements.petalsContainer.innerHTML = '';
+    for (let i = 0; i < 15; i++) setTimeout(() => createPetal(), i * 200);
+    if (petalInterval) clearInterval(petalInterval);
+    petalInterval = setInterval(() => { if (state.currentPage === 3) createPetal(); }, 600);
+}
+
+function createPetal() {
+    const petal = document.createElement('div');
+    petal.className = 'petal';
+    const colors = ['#f9a8d4', '#f472b6', '#ec4899', '#fbcfe8'];
+    petal.style.background = `linear-gradient(135deg, ${colors[Math.floor(Math.random() * colors.length)]}, ${colors[Math.floor(Math.random() * colors.length)]})`;
+    petal.style.left = Math.random() * 100 + '%';
+    petal.style.animationDuration = (Math.random() * 4 + 5) + 's';
+    petal.style.width = (Math.random() * 18 + 12) + 'px';
+    petal.style.height = petal.style.width;
+    petal.style.opacity = Math.random() * 0.4 + 0.4;
+    elements.petalsContainer.appendChild(petal);
+    setTimeout(() => petal.remove(), 9000);
+}
+
+function handlePhotoUpload(index, event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        state.photos[index] = e.target.result;
+        elements.photoPreviews[index].src = e.target.result;
+        elements.photoPreviews[index].classList.remove('hidden');
+        elements.photoLabels[index].style.opacity = '0';
     };
-    
-    console.log('Block size:', blockSize, 'Board:', tetrisGame.boardWidth, 'x', tetrisGame.boardHeight);
-    
-    updateTetrisStats();
-    drawTetrisBoard();
-    addTetrisListeners();
+    reader.readAsDataURL(file);
 }
 
-function createEmptyBoard(width, height) {
-    const board = [];
-    for (let y = 0; y < height; y++) {
-        board[y] = [];
-        for (let x = 0; x < width; x++) {
-            board[y][x] = 0;
-        }
-    }
-    return board;
-}
-
-function drawTetrisBoard() {
-    if (!tetrisGame) return;
-    
-    const { ctx, canvas, board, blockSize } = tetrisGame;
-    
-    // Clear canvas with proper background
-    ctx.fillStyle = '#0a0a0a';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    
-    // Draw more visible grid lines for larger canvas
-    ctx.strokeStyle = '#333';
-    ctx.lineWidth = 1; // Thicker lines for better visibility
-    
-    // Vertical lines
-    for (let x = 0; x <= tetrisGame.boardWidth; x++) {
-        ctx.beginPath();
-        ctx.moveTo(x * blockSize, 0);
-        ctx.lineTo(x * blockSize, canvas.height);
-        ctx.stroke();
-    }
-    
-    // Horizontal lines
-    for (let y = 0; y <= board.length; y++) {
-        ctx.beginPath();
-        ctx.moveTo(0, y * blockSize);
-        ctx.lineTo(canvas.width, y * blockSize);
-        ctx.stroke();
-    }
-    
-    // Draw placed blocks
-    for (let y = 0; y < board.length; y++) {
-        for (let x = 0; x < board[y].length; x++) {
-            if (board[y][x] !== 0) {
-                drawBlock(x, y, getBlockColor(board[y][x]));
-            }
-        }
-    }
-    
-    // Draw current piece
-    if (tetrisGame.currentPiece) {
-        drawPiece(tetrisGame.currentPiece);
-    }
-    
-    // Draw prominent border around play area
-    ctx.strokeStyle = '#9bbc0f';
-    ctx.lineWidth = 4; // Much thicker border
-    ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
-}
-
-function drawBlock(x, y, color) {
-    if (!tetrisGame) return;
-    
-    const { ctx, blockSize } = tetrisGame;
-    const padding = Math.max(2, Math.floor(blockSize * 0.08)); // Larger padding for bigger blocks
-    
-    // Main block with rounded corners effect
-    ctx.fillStyle = color;
-    ctx.fillRect(
-        x * blockSize + padding, 
-        y * blockSize + padding, 
-        blockSize - padding * 2, 
-        blockSize - padding * 2
-    );
-    
-    // Enhanced 3D effect for larger blocks
-    if (blockSize > 20) {
-        const effectSize = Math.max(2, Math.floor(blockSize * 0.12));
-        
-        // Highlight (top and left edges) - brighter for better visibility
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-        ctx.fillRect(x * blockSize + padding, y * blockSize + padding, blockSize - padding * 2, effectSize);
-        ctx.fillRect(x * blockSize + padding, y * blockSize + padding, effectSize, blockSize - padding * 2);
-        
-        // Shadow (bottom and right edges) - darker for better contrast
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-        ctx.fillRect(x * blockSize + padding, y * blockSize + blockSize - padding - effectSize, blockSize - padding * 2, effectSize);
-        ctx.fillRect(x * blockSize + blockSize - padding - effectSize, y * blockSize + padding, effectSize, blockSize - padding * 2);
-        
-        // Inner border for more definition
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(
-            x * blockSize + padding, 
-            y * blockSize + padding, 
-            blockSize - padding * 2, 
-            blockSize - padding * 2
-        );
-    }
-}
-
-function drawPiece(piece) {
-    piece.shape.forEach((row, y) => {
-        row.forEach((value, x) => {
-            if (value !== 0) {
-                drawBlock(piece.x + x, piece.y + y, getBlockColor(value));
-            }
-        });
-    });
-}
-
-function getBlockColor(type) {
-    const colors = {
-        1: '#ff4757', // I-piece - bright red
-        2: '#2ed573', // O-piece - bright green
-        3: '#3742fa', // T-piece - bright blue
-        4: '#ff6b35', // S-piece - bright orange
-        5: '#ffa502', // Z-piece - bright yellow
-        6: '#a55eea', // J-piece - bright purple
-        7: '#26d0ce'  // L-piece - bright cyan
-    };
-    return colors[type] || '#ffffff';
-}
-
-function createTetrisPiece() {
-    const pieces = [
-        { shape: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], x: 3, y: 0 }, // I
-        { shape: [[2,2],[2,2]], x: 4, y: 0 }, // O
-        { shape: [[0,3,0],[3,3,3],[0,0,0]], x: 3, y: 0 }, // T
-        { shape: [[0,4,4],[4,4,0],[0,0,0]], x: 3, y: 0 }, // S
-        { shape: [[5,5,0],[0,5,5],[0,0,0]], x: 3, y: 0 }, // Z
-        { shape: [[6,0,0],[6,6,6],[0,0,0]], x: 3, y: 0 }, // J
-        { shape: [[0,0,7],[7,7,7],[0,0,0]], x: 3, y: 0 }  // L
-    ];
-    
-    return pieces[Math.floor(Math.random() * pieces.length)];
-}
-
-function startTetrisGame() {
-    if (!tetrisGame) return;
-    
-    tetrisGame.gameRunning = true;
-    tetrisGame.currentPiece = createTetrisPiece();
-    gameScore = 0;
-    gameLevel = 1;
-    gameLines = 0;
-    updateTetrisStats();
-    
-    tetrisGameLoop();
-}
-
-function tetrisGameLoop(time = 0) {
-    if (!tetrisGame || !tetrisGame.gameRunning) return;
-    
-    const deltaTime = time - tetrisGame.lastTime;
-    tetrisGame.lastTime = time;
-    tetrisGame.dropTime += deltaTime;
-    
-    if (tetrisGame.dropTime > tetrisGame.dropInterval) {
-        moveTetrisPiece('down');
-        tetrisGame.dropTime = 0;
-    }
-    
-    drawTetrisBoard();
-    requestAnimationFrame(tetrisGameLoop);
-}
-
-function moveTetrisPiece(direction) {
-    if (!tetrisGame || !tetrisGame.currentPiece) return;
-    
-    const piece = tetrisGame.currentPiece;
-    let newX = piece.x;
-    let newY = piece.y;
-    
-    switch(direction) {
-        case 'left':
-            newX = piece.x - 1;
-            break;
-        case 'right':
-            newX = piece.x + 1;
-            break;
-        case 'down':
-            newY = piece.y + 1;
-            break;
-    }
-    
-    if (isValidMove(piece.shape, newX, newY)) {
-        piece.x = newX;
-        piece.y = newY;
-    } else if (direction === 'down') {
-        placePiece();
-        clearLines();
-        tetrisGame.currentPiece = createTetrisPiece();
-        
-        if (!isValidMove(tetrisGame.currentPiece.shape, tetrisGame.currentPiece.x, tetrisGame.currentPiece.y)) {
-            gameOver();
-        }
-    }
-}
-
-function rotateTetrisPiece() {
-    if (!tetrisGame || !tetrisGame.currentPiece) return;
-    
-    const piece = tetrisGame.currentPiece;
-    const rotatedShape = rotateMatrix(piece.shape);
-    
-    if (isValidMove(rotatedShape, piece.x, piece.y)) {
-        piece.shape = rotatedShape;
-    }
-}
-
-function isValidMove(shape, x, y) {
-    if (!tetrisGame) return false;
-    
-    for (let py = 0; py < shape.length; py++) {
-        for (let px = 0; px < shape[py].length; px++) {
-            if (shape[py][px] !== 0) {
-                const newX = x + px;
-                const newY = y + py;
-                
-                // Check boundaries
-                if (newX < 0 || newX >= tetrisGame.boardWidth || newY >= tetrisGame.boardHeight) {
-                    return false;
-                }
-                
-                // Check collision with placed blocks
-                if (newY >= 0 && tetrisGame.board[newY] && tetrisGame.board[newY][newX] !== 0) {
-                    return false;
-                }
-            }
-        }
-    }
-    
-    return true;
-}
-
-function placePiece() {
-    if (!tetrisGame || !tetrisGame.currentPiece) return;
-    
-    const piece = tetrisGame.currentPiece;
-    
-    piece.shape.forEach((row, y) => {
-        row.forEach((value, x) => {
-            if (value !== 0) {
-                const boardX = piece.x + x;
-                const boardY = piece.y + y;
-                if (boardY >= 0 && boardY < tetrisGame.board.length && boardX >= 0 && boardX < 10) {
-                    tetrisGame.board[boardY][boardX] = value;
-                }
-            }
-        });
-    });
-}
-
-function clearLines() {
-    if (!tetrisGame) return;
-    
-    let linesCleared = 0;
-    
-    for (let y = tetrisGame.board.length - 1; y >= 0; y--) {
-        if (tetrisGame.board[y].every(cell => cell !== 0)) {
-            tetrisGame.board.splice(y, 1);
-            tetrisGame.board.unshift(new Array(tetrisGame.boardWidth).fill(0));
-            linesCleared++;
-            y++; // Check the same line again
-        }
-    }
-    
-    if (linesCleared > 0) {
-        gameLines += linesCleared;
-        
-        // Scoring system
-        const lineScores = [0, 40, 100, 300, 1200];
-        gameScore += (lineScores[linesCleared] || 0) * gameLevel;
-        
-        // Level progression
-        gameLevel = Math.floor(gameLines / 10) + 1;
-        tetrisGame.dropInterval = Math.max(50, 1000 - (gameLevel - 1) * 50);
-        
-        updateTetrisStats();
-    }
-}
-
-function rotateMatrix(matrix) {
-    const rows = matrix.length;
-    const cols = matrix[0].length;
-    const rotated = [];
-    
-    for (let i = 0; i < cols; i++) {
-        rotated[i] = [];
-        for (let j = 0; j < rows; j++) {
-            rotated[i][j] = matrix[rows - 1 - j][i];
-        }
-    }
-    
-    return rotated;
-}
-
-function updateTetrisStats() {
-    const scoreEl = document.getElementById('score');
-    const levelEl = document.getElementById('level');
-    const linesEl = document.getElementById('lines');
-    
-    if (scoreEl) scoreEl.textContent = gameScore;
-    if (levelEl) levelEl.textContent = gameLevel;
-    if (linesEl) linesEl.textContent = gameLines;
-}
-
-function gameOver() {
-    if (tetrisGame) {
-        tetrisGame.gameRunning = false;
-    }
-    document.getElementById('game-over-modal').classList.add('active');
-}
-
-function resetTetrisGame() {
-    if (tetrisGame) {
-        tetrisGame.board = createEmptyBoard(tetrisGame.boardWidth, tetrisGame.boardHeight);
-        tetrisGame.currentPiece = null;
-        tetrisGame.gameRunning = false;
-        gameScore = 0;
-        gameLevel = 1;
-        gameLines = 0;
-        updateTetrisStats();
-        drawTetrisBoard();
-    }
-}
-
-// Add window resize handler for responsive canvas
-window.addEventListener('resize', function() {
-    if (currentScreen === 'tetris' && tetrisGame) {
-        // Reinitialize with new dimensions
+function triggerConfetti() {
+    elements.confettiContainer.innerHTML = '';
+    const hearts = ['💖', '💕', '💗', '💓', '💞', '💝', '❤️', '🩷', '✨', '🌸'];
+    for (let i = 0; i < 60; i++) {
         setTimeout(() => {
-            initializeTetris();
-        }, 100);
+            const confetti = document.createElement('span');
+            confetti.className = 'confetti-heart';
+            confetti.textContent = hearts[Math.floor(Math.random() * hearts.length)];
+            confetti.style.left = Math.random() * 100 + '%';
+            confetti.style.fontSize = (Math.random() * 1.8 + 1) + 'rem';
+            confetti.style.animationDelay = Math.random() * 0.3 + 's';
+            elements.confettiContainer.appendChild(confetti);
+            setTimeout(() => confetti.remove(), 4500);
+        }, i * 50);
     }
-});
+}
 
-// Event Listeners
-function addEventListeners() {
-    // Menu buttons
-    const menuButtons = document.querySelectorAll('.menu-btn');
-    menuButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const page = this.getAttribute('data-page');
-            if (page) {
-                showScreen(page);
-            }
-        });
+function resetEnvelope() {
+    elements.envelopeWrapper.classList.remove('hidden', 'fade-out');
+    elements.envelope.classList.remove('opened', 'letter-exit');
+    elements.finalContent.classList.add('hidden');
+    elements.finalContent.classList.remove('reveal');
+    const hint = document.getElementById('envelopeHint');
+    if (hint) hint.classList.remove('fade');
+}
+
+function handleEnvelopeClick() {
+    if (elements.envelope.classList.contains('opened')) return;
+
+    const hint = document.getElementById('envelopeHint');
+
+    elements.envelope.classList.add('opened');
+    if (hint) hint.classList.add('fade');
+
+    setTimeout(() => {
+        elements.envelope.classList.add('letter-exit');
+    }, 600);
+
+    setTimeout(() => {
+        elements.envelopeWrapper.classList.add('fade-out');
+    }, 1200);
+
+    setTimeout(() => {
+        elements.envelopeWrapper.classList.add('hidden');
+        elements.finalContent.classList.remove('hidden');
+        elements.finalContent.classList.add('reveal');
+        triggerConfetti();
+    }, 1700);
+}
+
+function handleCopyMessage() {
+    navigator.clipboard.writeText(CONFIG.finalMessage).then(() => {
+        elements.copyNotif.classList.remove('hidden');
+        setTimeout(() => elements.copyNotif.classList.add('hidden'), 2500);
+    }).catch(() => {
+        const textarea = document.createElement('textarea');
+        textarea.value = CONFIG.finalMessage;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        elements.copyNotif.classList.remove('hidden');
+        setTimeout(() => elements.copyNotif.classList.add('hidden'), 2500);
     });
-    
-    // Back buttons
-    const backButtons = document.querySelectorAll('.back-btn');
-    backButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const page = this.getAttribute('data-page');
-            if (page) {
-                showScreen(page);
-            }
-        });
-    });
-    
-    // Start button
-    const startBtn = document.querySelector('.start-btn');
-    if (startBtn) {
-        startBtn.addEventListener('click', function() {
-            if (currentScreen === 'main') {
-                showScreen('message');
-            }
-        });
+}
+
+function handleRestart() {
+    state.hasClickedYes = false;
+    state.noClickCount = 0;
+    state.bouquetTaken = false;
+    elements.noBtn.classList.remove('escaping');
+    elements.noBtn.style.left = '';
+    elements.noBtn.style.top = '';
+    elements.noEscapeText.classList.add('hidden');
+    elements.bouquetMessage.classList.add('hidden');
+    elements.takeBouquet.classList.remove('hidden');
+    elements.nextToPage4.classList.add('hidden');
+    elements.confettiContainer.innerHTML = '';
+    navigateTo(1);
+}
+
+class HeartParticle {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.reset();
     }
-    
-    // Continue buttons
-    const continueButtons = document.querySelectorAll('.continue-btn');
-    continueButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            handleContinueNavigation();
-        });
-    });
-    
-    // Skip button
-    const skipBtn = document.querySelector('.skip-btn');
-    if (skipBtn) {
-        skipBtn.addEventListener('click', function() {
-            skipTypewriter();
-        });
+    reset() {
+        this.x = Math.random() * this.canvas.width;
+        this.y = this.canvas.height + 50;
+        this.size = Math.random() * 18 + 10;
+        this.speedY = Math.random() * 1.2 + 0.6;
+        this.speedX = (Math.random() - 0.5) * 0.6;
+        this.opacity = Math.random() * 0.5 + 0.25;
+        this.rotation = Math.random() * Math.PI * 2;
+        this.rotationSpeed = (Math.random() - 0.5) * 0.025;
+        const colors = ['rgba(244,114,182,', 'rgba(236,72,153,', 'rgba(251,113,133,', 'rgba(249,168,212,', 'rgba(232,121,249,'];
+        this.color = colors[Math.floor(Math.random() * colors.length)];
     }
-    
-    // Modal buttons
-    const confirmBtn = document.getElementById('confirm-btn');
-    const okBtn = document.getElementById('ok-btn');
-    
-    if (confirmBtn) {
-        confirmBtn.addEventListener('click', function() {
-            document.getElementById('game-over-modal').classList.remove('active');
-            document.getElementById('final-message-modal').classList.add('active');
-        });
+    update() {
+        this.y -= this.speedY;
+        this.x += this.speedX + Math.sin(this.y * 0.01) * 0.4;
+        this.rotation += this.rotationSpeed;
+        if (this.y < -50) this.reset();
     }
-    
-    if (okBtn) {
-        okBtn.addEventListener('click', function() {
-            document.getElementById('final-message-modal').classList.remove('active');
-            showScreen('main');
-            resetTetrisGame();
-        });
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation);
+        ctx.globalAlpha = this.opacity;
+        ctx.beginPath();
+        ctx.fillStyle = this.color + this.opacity + ')';
+        const s = this.size;
+        ctx.moveTo(0, s / 4);
+        ctx.bezierCurveTo(s / 2, -s / 2, s, s / 4, 0, s);
+        ctx.bezierCurveTo(-s, s / 4, -s / 2, -s / 2, 0, s / 4);
+        ctx.fill();
+        ctx.restore();
     }
-    
-    // Keyboard controls
-    document.addEventListener('keydown', function(event) {
-        if (currentScreen === 'tetris' && tetrisGame && tetrisGame.gameRunning) {
-            switch(event.key) {
-                case 'ArrowLeft':
-                    event.preventDefault();
-                    moveTetrisPiece('left');
-                    break;
-                case 'ArrowRight':
-                    event.preventDefault();
-                    moveTetrisPiece('right');
-                    break;
-                case 'ArrowDown':
-                    event.preventDefault();
-                    moveTetrisPiece('down');
-                    break;
-                case 'ArrowUp':
-                case ' ':
-                    event.preventDefault();
-                    rotateTetrisPiece();
-                    break;
-            }
+}
+
+class ParticleSystem {
+    constructor() {
+        this.canvas = elements.heartCanvas;
+        this.ctx = this.canvas.getContext('2d');
+        this.particles = [];
+        this.particleCount = 35;
+        this.resize();
+        this.init();
+        this.animate();
+        window.addEventListener('resize', () => this.resize());
+    }
+    resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+    }
+    init() {
+        for (let i = 0; i < this.particleCount; i++) {
+            const p = new HeartParticle(this.canvas);
+            p.y = Math.random() * this.canvas.height;
+            this.particles.push(p);
         }
+    }
+    animate() {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.particles.forEach(p => { p.update(); p.draw(this.ctx); });
+        requestAnimationFrame(() => this.animate());
+    }
+}
+
+function applyConfig() {
+    document.getElementById('mainQuestion').textContent = CONFIG.mainQuestion;
+    document.getElementById('subQuestion').textContent = CONFIG.subQuestion;
+    elements.yesBtn.querySelector('.btn-text').textContent = CONFIG.yesButton;
+    elements.noBtn.querySelector('.btn-text').textContent = CONFIG.noButton;
+    document.getElementById('confirmTitle').textContent = CONFIG.confirmTitle;
+    document.getElementById('confirmText').textContent = CONFIG.confirmText;
+    document.querySelector('.badge-text').textContent = CONFIG.badgeText;
+    elements.nextToPage3.querySelector('.btn-text').textContent = CONFIG.nextButton;
+    elements.backToPage1.textContent = CONFIG.repeatButton;
+    document.getElementById('flowerTitle').textContent = CONFIG.flowerTitle;
+    elements.takeBouquet.querySelector('.btn-text').textContent = CONFIG.takeBouquetButton;
+    elements.bouquetMessage.textContent = CONFIG.bouquetMessage;
+    elements.nextToPage4.querySelector('.btn-text').textContent = CONFIG.nextFlowerButton;
+    document.getElementById('collageTitle').textContent = CONFIG.collageTitle;
+    document.getElementById('collageSubtitle').textContent = CONFIG.collageSubtitle;
+    elements.nextToPage5.querySelector('.btn-text').textContent = CONFIG.nextCollageButton;
+    document.getElementById('finalTitle').textContent = CONFIG.finalTitle;
+    document.getElementById('finalMessage').textContent = CONFIG.finalMessage;
+    elements.restartBtn.querySelector('.btn-text').textContent = CONFIG.restartButton;
+    elements.copyBtn.querySelector('.btn-text').textContent = CONFIG.copyButton;
+    elements.copyNotif.textContent = CONFIG.copySuccess;
+}
+
+function initEventListeners() {
+    elements.yesBtn.addEventListener('click', handleYesClick);
+    elements.noBtn.addEventListener('click', handleNoClick);
+    elements.nextToPage3.addEventListener('click', () => navigateTo(3));
+    elements.backToPage1.addEventListener('click', () => navigateTo(1));
+    elements.takeBouquet.addEventListener('click', handleTakeBouquet);
+    elements.nextToPage4.addEventListener('click', () => navigateTo(4));
+
+    elements.nextToPage5.addEventListener('click', () => navigateTo(5));
+    elements.restartBtn.addEventListener('click', handleRestart);
+    elements.copyBtn.addEventListener('click', handleCopyMessage);
+    if (elements.musicBtn) elements.musicBtn.addEventListener('click', toggleMusic);
+    if (elements.envelopeWrapper) elements.envelopeWrapper.addEventListener('click', handleEnvelopeClick);
+}
+
+function initMouseTrail() {
+    const hearts = ['💕', '💗', '💖', '💓', '🩷', '✨'];
+    let lastTime = 0;
+    const throttleMs = 50;
+
+    document.addEventListener('mousemove', (e) => {
+        const now = Date.now();
+        if (now - lastTime < throttleMs) return;
+        lastTime = now;
+
+        const heart = document.createElement('span');
+        heart.className = 'cursor-heart';
+        heart.textContent = hearts[Math.floor(Math.random() * hearts.length)];
+        heart.style.left = e.pageX + 'px';
+        heart.style.top = e.pageY + 'px';
+        heart.style.fontSize = (Math.random() * 12 + 10) + 'px';
+        document.body.appendChild(heart);
+
+        setTimeout(() => heart.remove(), 1000);
     });
 }
 
-function addTetrisListeners() {
-    const leftBtn = document.getElementById('left-btn');
-    const rightBtn = document.getElementById('right-btn');
-    const rotateBtn = document.getElementById('rotate-btn');
-    
-    if (leftBtn) {
-        leftBtn.addEventListener('click', function() {
-            moveTetrisPiece('left');
-        });
-    }
-    
-    if (rightBtn) {
-        rightBtn.addEventListener('click', function() {
-            moveTetrisPiece('right');
-        });
-    }
-    
-    if (rotateBtn) {
-        rotateBtn.addEventListener('click', function() {
-            rotateTetrisPiece();
-        });
-    }
-}
-
-function handleContinueNavigation() {
-    switch(currentScreen) {
-        case 'message':
-            showScreen('gallery');
-            break;
-        case 'gallery':
-            showScreen('music');
-            break;
-        case 'music':
-            showScreen('tetris');
-            break;
-        default:
-            showScreen('main');
-    }
-}
+document.addEventListener('DOMContentLoaded', () => {
+    applyConfig();
+    initEventListeners();
+    createSparkles();
+    new ParticleSystem();
+    initMouseTrail();
+});
